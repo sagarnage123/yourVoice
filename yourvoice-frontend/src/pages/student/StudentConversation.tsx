@@ -45,17 +45,38 @@ function StudentConversationThread({ queryId }: { queryId: string }) {
 
 
     async function handleSend(content: string) {
+        const optimisticId = crypto.randomUUID();
         setMessages((prev) => [
             ...prev,
             {
-                id: crypto.randomUUID(),
+                id: optimisticId,
                 sender: "student",
                 content,
                 createdAt: new Date().toISOString(),
             },
         ]);
 
-        await queryChatService.sendMessage(queryId, content);
+        try {
+            const savedMessage = await queryChatService.sendMessage(queryId, content);
+            setMessages((previous) => {
+                const withoutOptimistic = previous.filter(
+                    (message) => message.id !== optimisticId
+                );
+
+                return withoutOptimistic.some(
+                    (message) => message.id === savedMessage.id
+                )
+                    ? withoutOptimistic
+                    : [...withoutOptimistic, savedMessage];
+            });
+        } catch {
+            setMessages((previous) =>
+                previous.filter((message) => message.id !== optimisticId)
+            );
+            toast.error("Message could not be sent. Please try again.", {
+                position: "top-center",
+            });
+        }
     }
     async function handleRate(value: number) {
         try {

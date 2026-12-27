@@ -1,6 +1,6 @@
 import { apiClient } from "@/api/axios";
 import type { ApiResponse } from "@/api/types";
-import type {QueryChatServiceGetData } from "@/types/chat";
+import type { ChatMessage, QueryChatServiceGetData } from "@/types/chat";
 let flag=false;
 export const queryChatService = {
     async getMessages(queryId: string): Promise<QueryChatServiceGetData> {
@@ -10,10 +10,15 @@ export const queryChatService = {
         return res.data.data;
     },
 
-    async sendMessage(queryId: string, content: string): Promise<void> {
-        await apiClient.post(`/api/queries/${queryId}/replies`, {
+    async sendMessage(queryId: string, content: string): Promise<ChatMessage> {
+        const res = await apiClient.post<ApiResponse<ChatMessage>>(
+            `/api/queries/${queryId}/replies`,
+            {
             content,
             clientMessageId: crypto.randomUUID(),
-        });
+            }
+        );
+
+        return res.data.data;
     },
 };
