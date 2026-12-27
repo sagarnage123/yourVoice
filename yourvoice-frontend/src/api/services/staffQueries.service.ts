@@ -20,8 +20,8 @@ export const staffQueriesService = {
         return res.data.data;
     },
 
-    async sendReply(queryId: string, content: string): Promise<void> {
-        await apiClient.post(
+    async sendReply(queryId: string, content: string): Promise<ChatMessage> {
+        const res = await apiClient.post<ApiResponse<ChatMessage>>(
             `/api/queries/${queryId}/replies`,
             {
                 content,
@@ -29,6 +29,7 @@ export const staffQueriesService = {
             }
         );
 
+        return res.data.data;
     },
     async flagQuery(queryId: string, reason:  string):Promise<void>{
         
