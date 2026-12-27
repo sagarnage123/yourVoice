@@ -7,14 +7,25 @@ import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { studentQueriesService } from "@/api/services/studentQueries.service";
 import { RateStaffCard } from "@/components/ratings/RateStaffCard";
+import { ChatConnectionStatus } from "@/components/chat/ChatConnectionStatus";
+import { useChatConnectionStatus } from "@/hook/useChatConnectionStatus";
 export function StudentConversation() {
     const { queryId } = useParams<{ queryId: string }>();
 
+    if (!queryId) {
+        return null;
+    }
+
+    return <StudentConversationThread queryId={queryId} />;
+}
+
+function StudentConversationThread({ queryId }: { queryId: string }) {
+    const [showRating, setShowRating] = useState(true);
+
     useEffect(() => {
         const checkIfRated = async () => {
-            if (!queryId) return;   
             try {
-                const res=await studentQueriesService.checkIfRated(queryId as string);
+                const res=await studentQueriesService.checkIfRated(queryId);
                 setShowRating(!res);
             } catch {
                 setShowRating(false);
@@ -23,13 +34,14 @@ export function StudentConversation() {
 
         checkIfRated();
     }, [queryId]);
-
-    if (!queryId) {
-        return null;
-    }
-
     const { messages, loading, setMessages, query } = useQueryThread(queryId);
-    const [showRating, setShowRating] = useState(true);
+    const connectionStatus = useChatConnectionStatus(queryId, (message) => {
+        setMessages((previous) =>
+            previous.some((existing) => existing.id === message.id)
+                ? previous
+                : [...previous, message]
+        );
+    });
 
 
     async function handleSend(content: string) {
@@ -43,11 +55,11 @@ export function StudentConversation() {
             },
         ]);
 
-        await queryChatService.sendMessage(queryId!, content);
+        await queryChatService.sendMessage(queryId, content);
     }
     async function handleRate(value: number) {
         try {
-            await studentQueriesService.rateQuery(queryId!, value);
+            await studentQueriesService.rateQuery(queryId, value);
             toast.success("Thanks for your feedback!");
             setShowRating(false); 
         } catch {
@@ -59,7 +71,10 @@ export function StudentConversation() {
 
     return (
         <div className="page-enter flex h-[calc(100vh-120px)] sm:h-[calc(100vh-180px)] flex-col rounded-xl bg-bg-surface border border-slate-200 shadow-sm">
-           
+            <div className="flex justify-start border-b border-slate-200 px-3 py-2">
+                <ChatConnectionStatus status={connectionStatus} />
+            </div>
+
             <div className=" flex-1 overflow-y-auto px-2 sm:px-3 py-3 sm:py-4 scrollbar-hide">
 
                 {loading ? (

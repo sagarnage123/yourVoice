@@ -13,6 +13,7 @@ export const queryChatService = {
     async sendMessage(queryId: string, content: string): Promise<void> {
         await apiClient.post(`/api/queries/${queryId}/replies`, {
             content,
+            clientMessageId: crypto.randomUUID(),
         });
     },
 };

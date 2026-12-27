@@ -23,7 +23,10 @@ export const staffQueriesService = {
     async sendReply(queryId: string, content: string): Promise<void> {
         await apiClient.post(
             `/api/queries/${queryId}/replies`,
-            { content }
+            {
+                content,
+                clientMessageId: crypto.randomUUID(),
+            }
         );
 
     },

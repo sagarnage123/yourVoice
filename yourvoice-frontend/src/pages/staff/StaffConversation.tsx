@@ -5,21 +5,31 @@ import { staffQueriesService } from "@/api/services/staffQueries.service";
 import { useQueryThread } from "@/hook/useQueryThread";
 import { useState } from "react";
 import toast from "react-hot-toast";
+import { ChatConnectionStatus } from "@/components/chat/ChatConnectionStatus";
+import { useChatConnectionStatus } from "@/hook/useChatConnectionStatus";
 
 export function StaffConversation() {
     const { queryId } = useParams<{ queryId: string }>();
-    const [flagged, setFlagged] = useState(false);
-
 
     if (!queryId) {
         return null;
     }
 
+    return <StaffConversationThread queryId={queryId} />;
+}
+
+function StaffConversationThread({ queryId }: { queryId: string }) {
+    const [flagged, setFlagged] = useState(false);
     const { messages, loading, setMessages, query } = useQueryThread(queryId);
+    const connectionStatus = useChatConnectionStatus(queryId, (message) => {
+        setMessages((previous) =>
+            previous.some((existing) => existing.id === message.id)
+                ? previous
+                : [...previous, message]
+        );
+    });
 
     async function handleFlag() {
-        if (!queryId) return;
-
         const reason = window.prompt(
             "Please describe why you are flagging this conversation:"
         );
@@ -53,13 +63,14 @@ export function StaffConversation() {
             },
         ]);
 
-        await staffQueriesService.sendReply(queryId!, content);
+        await staffQueriesService.sendReply(queryId, content);
     }
 
     return (
         <div className="flex h-[calc(100vh-180px)] flex-col rounded-xl border border-slate-200 bg-bg-surface shadow-card">
 
-            <div className="flex items-center justify-end px-3 py-2">
+            <div className="flex items-center justify-between px-3 py-2">
+                <ChatConnectionStatus status={connectionStatus} />
                 <button
                     onClick={handleFlag}
                     disabled={flagged}

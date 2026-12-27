@@ -25,6 +25,7 @@ export async function handleReplyReceived(
             deliveryStatus: reply!.deliveryStatus,
             deliveredAt: reply!.deliveredAt,
         }));
+        
     } catch (error: unknown) {
         if (error instanceof AppError) {
             ws.send(JSON.stringify({
