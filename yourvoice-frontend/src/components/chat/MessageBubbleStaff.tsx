@@ -5,12 +5,16 @@ interface MessageBubbleProps {
     message: string;
     sender: "student" | "staff";
     timestamp: string;
+    sendStatus?: "sending" | "failed";
+    onRetry?: () => void;
 }
 
 export function MessageBubbleStaff({
     message,
     sender,
     timestamp,
+    sendStatus,
+    onRetry,
 }: MessageBubbleProps) {
     const isStaff = sender === "staff";
 
@@ -36,8 +40,22 @@ export function MessageBubbleStaff({
                         isStaff ? "text-right" : "text-left"
                     )}
                 >
-                    {timestamp}
+                    {sendStatus === "sending" ? "Sending…" : timestamp}
                 </ span>
+                {sendStatus === "failed" && (
+                    <div className="mt-1 flex items-center justify-between gap-3 text-xs text-rose-700">
+                        <span>Not sent</span>
+                        {onRetry && (
+                            <button
+                                type="button"
+                                onClick={onRetry}
+                                className="font-semibold underline underline-offset-2 hover:text-rose-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700"
+                            >
+                                Retry
+                            </button>
+                        )}
+                    </div>
+                )}
             </div>
         </div>
     );

@@ -30,7 +30,22 @@ export function useQueryThread(queryId: string) {
             data[data.length - 1].id !== lastMessageIdRef.current
         ) {
             lastMessageIdRef.current = data[data.length - 1].id;
-            setMessages(data);
+            setMessages((previous) => {
+                const pendingMessages = previous.filter(
+                    (message) => message.sendStatus === "sending" ||
+                        message.sendStatus === "failed"
+                );
+                const unsavedPendingMessages = pendingMessages.filter(
+                    (pendingMessage) => !data.some(
+                        (savedMessage) =>
+                            savedMessage.id === pendingMessage.id ||
+                            (pendingMessage.clientMessageId !== undefined &&
+                                savedMessage.clientMessageId === pendingMessage.clientMessageId)
+                    )
+                );
+
+                return [...data, ...unsavedPendingMessages];
+            });
         }
 
         if (loading) setLoading(false);

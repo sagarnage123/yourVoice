@@ -5,9 +5,15 @@ interface ChatTimelineProps {
     messages: ChatMessage[];
     queryId: string;
     query: ChatMessage | null;
+    onRetry?: (messageId: string) => void;
 }
 
-export function ChatTimelineStaff({ messages, queryId, query }: ChatTimelineProps) {
+export function ChatTimelineStaff({
+    messages,
+    queryId,
+    query,
+    onRetry,
+}: ChatTimelineProps) {
     return (
         <div className="flex flex-col gap-3 overflow-y-auto px-2 py-4">
             {query && <MessageBubbleStaff key={queryId} message={query.content} sender={"student"} timestamp={new Date(query.createdAt).toLocaleTimeString([], {
@@ -23,6 +29,12 @@ export function ChatTimelineStaff({ messages, queryId, query }: ChatTimelineProp
                         hour: "2-digit",
                         minute: "2-digit",
                     })}
+                    sendStatus={msg.sendStatus}
+                    onRetry={
+                        msg.sendStatus === "failed" && onRetry
+                            ? () => onRetry(msg.id)
+                            : undefined
+                    }
                 />
             ))}
         </div>

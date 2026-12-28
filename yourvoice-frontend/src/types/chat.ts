@@ -14,4 +14,6 @@ export interface ChatMessage {
     sender: ChatSender;
     content: string;
     createdAt: string;
+    clientMessageId?: string;
+    sendStatus?: "sending" | "failed";
 }

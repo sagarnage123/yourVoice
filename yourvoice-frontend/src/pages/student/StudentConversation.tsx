@@ -44,23 +44,23 @@ function StudentConversationThread({ queryId }: { queryId: string }) {
     });
 
 
-    async function handleSend(content: string) {
-        const optimisticId = crypto.randomUUID();
-        setMessages((prev) => [
-            ...prev,
-            {
-                id: optimisticId,
-                sender: "student",
-                content,
-                createdAt: new Date().toISOString(),
-            },
-        ]);
-
+    async function sendWithId(content: string, clientMessageId: string) {
+        setMessages((previous) =>
+            previous.map((message) =>
+                message.id === clientMessageId
+                    ? { ...message, sendStatus: "sending" }
+                    : message
+            )
+        );
         try {
-            const savedMessage = await queryChatService.sendMessage(queryId, content);
+            const savedMessage = await queryChatService.sendMessage(
+                queryId,
+                content,
+                clientMessageId
+            );
             setMessages((previous) => {
                 const withoutOptimistic = previous.filter(
-                    (message) => message.id !== optimisticId
+                    (message) => message.id !== clientMessageId
                 );
 
                 return withoutOptimistic.some(
@@ -70,13 +70,43 @@ function StudentConversationThread({ queryId }: { queryId: string }) {
                     : [...withoutOptimistic, savedMessage];
             });
         } catch {
-            setMessages((previous) =>
-                previous.filter((message) => message.id !== optimisticId)
-            );
-            toast.error("Message could not be sent. Please try again.", {
+            setMessages((previous) => previous.map((message) =>
+                message.id === clientMessageId
+                    ? { ...message, sendStatus: "failed" }
+                    : message
+            ));
+            toast.error("Message could not be sent. Retry when you’re back online.", {
                 position: "top-center",
             });
         }
+    }
+
+    async function handleSend(content: string) {
+        const clientMessageId = crypto.randomUUID();
+        setMessages((previous) => [
+            ...previous,
+            {
+                id: clientMessageId,
+                clientMessageId,
+                sender: "student",
+                content,
+                createdAt: new Date().toISOString(),
+                sendStatus: "sending",
+            },
+        ]);
+        await sendWithId(content, clientMessageId);
+    }
+
+    async function handleRetry(messageId: string) {
+        const failedMessage = messages.find(
+            (message) => message.id === messageId && message.sendStatus === "failed"
+        );
+
+        if (!failedMessage?.clientMessageId) {
+            return;
+        }
+
+        await sendWithId(failedMessage.content, failedMessage.clientMessageId);
     }
     async function handleRate(value: number) {
         try {
@@ -107,6 +137,7 @@ function StudentConversationThread({ queryId }: { queryId: string }) {
                         messages={messages}
                         queryId={queryId}
                         query={query}
+                        onRetry={handleRetry}
                     />
                 )}
             </div>

@@ -20,12 +20,16 @@ export const staffQueriesService = {
         return res.data.data;
     },
 
-    async sendReply(queryId: string, content: string): Promise<ChatMessage> {
+    async sendReply(
+        queryId: string,
+        content: string,
+        clientMessageId: string
+    ): Promise<ChatMessage> {
         const res = await apiClient.post<ApiResponse<ChatMessage>>(
             `/api/queries/${queryId}/replies`,
             {
                 content,
-                clientMessageId: crypto.randomUUID(),
+                clientMessageId,
             }
         );
 
