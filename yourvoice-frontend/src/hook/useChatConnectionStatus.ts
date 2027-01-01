@@ -27,62 +27,93 @@ export function useChatConnectionStatus(
 
     useEffect(() => {
         let active = true;
+        let socket: WebSocket | null = null;
+        let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+        let retryAttempt = 0;
+
         const updateStatus = (status: ChatConnectionStatus) => {
             if (active) setConnection({ queryId, status });
         };
 
-        let socket: WebSocket;
-        try {
-            socket = createChatWebSocket();
-        } catch (error) {
-            console.error("Could not start chat WebSocket:", error);
-            queueMicrotask(() => updateStatus("disconnected"));
-            return () => {
-                active = false;
-            };
-        }
+        const scheduleReconnect = () => {
+            if (!active || reconnectTimer) return;
 
-        socket.addEventListener("open", () => {
-            updateStatus("connected");
-        });
+            const delay = Math.min(1000 * 2 ** retryAttempt, 30000);
+            retryAttempt += 1;
+            reconnectTimer = setTimeout(() => {
+                reconnectTimer = null;
+                connect();
+            }, delay);
+        };
 
-        socket.addEventListener("message", (event) => {
+        const connect = () => {
+            if (!active) return;
+
+            let currentSocket: WebSocket;
             try {
-                const message = JSON.parse(event.data) as ChatWebSocketMessage;
-
-                if (
-                    message.type === "NEW_REPLY" &&
-                    message.queryId === queryId
-                ) {
-                    onNewReplyRef.current?.({
-                        id: message.replyId,
-                        sender: message.senderRole,
-                        content: message.content,
-                        createdAt: message.createdAt,
-                    });
-
-                    socket.send(JSON.stringify({
-                        type: "REPLY_RECEIVED",
-                        replyId: message.replyId,
-                    }));
-                }
+                currentSocket = createChatWebSocket();
+                socket = currentSocket;
             } catch (error) {
-                console.error("Could not process chat WebSocket message:", error);
+                console.error("Could not start chat WebSocket:", error);
+                updateStatus("disconnected");
+                scheduleReconnect();
+                return;
             }
-        });
 
-        socket.addEventListener("error", (event) => {
-            console.error("Chat WebSocket connection failed:", event);
-            updateStatus("disconnected");
-        });
+            currentSocket.addEventListener("open", () => {
+                retryAttempt = 0;
+                updateStatus("connected");
+            });
 
-        socket.addEventListener("close", () => {
-            updateStatus("disconnected");
-        });
+            currentSocket.addEventListener("message", (event) => {
+                try {
+                    const message = JSON.parse(event.data) as ChatWebSocketMessage;
+
+                    if (
+                        message.type === "NEW_REPLY" &&
+                        message.queryId === queryId
+                    ) {
+                        onNewReplyRef.current?.({
+                            id: message.replyId,
+                            sender: message.senderRole,
+                            content: message.content,
+                            createdAt: message.createdAt,
+                        });
+
+                        currentSocket.send(JSON.stringify({
+                            type: "REPLY_RECEIVED",
+                            replyId: message.replyId,
+                        }));
+                    }
+                } catch (error) {
+                    console.error("Could not process chat WebSocket message:", error);
+                }
+            });
+
+            currentSocket.addEventListener("error", (event) => {
+                console.error("Chat WebSocket connection failed:", event);
+                updateStatus("disconnected");
+                currentSocket.close();
+                scheduleReconnect();
+            });
+
+            currentSocket.addEventListener("close", () => {
+                if (socket === currentSocket) {
+                    socket = null;
+                }
+                updateStatus("disconnected");
+                scheduleReconnect();
+            });
+        };
+
+        connect();
 
         return () => {
             active = false;
-            socket.close();
+            if (reconnectTimer) {
+                clearTimeout(reconnectTimer);
+            }
+            socket?.close();
         };
     }, [queryId]);
 
